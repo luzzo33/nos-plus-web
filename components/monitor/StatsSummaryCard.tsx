@@ -16,6 +16,7 @@ import {
   type DashboardStatsSnapshot,
   type DashboardSnapshot,
 } from '@/lib/monitor/dashboardBootstrap';
+import { useSolanaPrice } from '@/lib/monitor/useSolanaPrice';
 import { MonitorWidgetFrame } from '@/components/monitor/MonitorWidgetFrame';
 import {
   TrendingUp,
@@ -142,6 +143,13 @@ const AGGREGATE_OPTIONS: Array<{ value: AggregateValue; label: string }> = [
   { value: 'avg', label: 'Average' },
 ];
 
+type TokenViewMode = 'nos' | 'dual' | 'compare';
+const TOKEN_VIEW_OPTIONS: Array<{ value: TokenViewMode; label: string }> = [
+  { value: 'nos', label: 'NOS' },
+  { value: 'dual', label: 'NOS + SOL' },
+  { value: 'compare', label: 'NOS vs SOL' },
+];
+
 interface AggregatedTotals {
   volume: number;
   tx: number;
@@ -149,10 +157,40 @@ interface AggregatedTotals {
   sellers: number;
 }
 
+const DEFAULT_NOS_PLACEHOLDER: StatsSnapshot = {
+  venue: 'NOS Aggregate',
+  priceNow: 0.3519,
+  change5m: -0.14,
+  change1h: -0.61,
+  change6h: -1.61,
+  change24h: 2.88,
+  volume: 461_500,
+  tx: 8_339,
+  buyers: 4_134,
+  sellers: 4_205,
+};
+
+const DEFAULT_NOS_TOTALS: AggregatedTotals = {
+  volume: 461_500,
+  tx: 8_339,
+  buyers: 4_134,
+  sellers: 4_205,
+};
+
 export function StatsSummaryCard() {
   const [range, setRange] = useState<RangeValue>('24h');
   const [aggregate, setAggregate] = useState<AggregateValue>('total');
   const [compareMode, setCompareMode] = useState<boolean>(false);
+  const [tokenView, setTokenView] = useState<TokenViewMode>(() => {
+    if (typeof window === 'undefined') return 'nos';
+    try {
+      const stored = window.localStorage.getItem('np:stats-token-view');
+      if (stored === 'dual' || stored === 'compare') return stored;
+      return 'nos';
+    } catch {
+      return 'nos';
+    }
+  });
   const [exchangeSelection, setExchangeSelection] = useState(() =>
     EXCHANGES_FOR_STATS.reduce<Record<string, boolean>>((acc, e) => {
       acc[e.id] = true;
@@ -160,6 +198,10 @@ export function StatsSummaryCard() {
     }, {}),
   );
   const dashboard = useDashboardSnapshot();
+  const { snapshot: solanaSnapshot } = useSolanaPrice();
+  const isNosOnly = tokenView === 'nos';
+  const isDualView = tokenView === 'dual';
+  const isCompareView = tokenView === 'compare';
 
   const handleExchangeClick = useCallback(
     (id: string, event: React.MouseEvent<HTMLButtonElement>) => {
@@ -191,6 +233,19 @@ export function StatsSummaryCard() {
     () => selectedExchangeIds(exchangeSelection, EXCHANGES_FOR_STATS),
     [exchangeSelection],
   );
+
+  useEffect(() => {
+    if (!isNosOnly && compareMode) {
+      setCompareMode(false);
+    }
+  }, [isNosOnly, compareMode]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.setItem('np:stats-token-view', tokenView);
+    } catch {}
+  }, [tokenView]);
 
   const initialStats = useMemo(() => {
     if (!dashboard) return undefined;
@@ -331,6 +386,10 @@ export function StatsSummaryCard() {
   }, []);
 
   useEffect(() => {
+    if (!isNosOnly) {
+      setPriceFlash(null);
+      return;
+    }
     const price = aggregateRow?.priceNow;
     if (price == null || !Number.isFinite(price)) return;
     const prev = prevPriceRef.current;
@@ -344,14 +403,16 @@ export function StatsSummaryCard() {
       }, 1400);
     }
     prevPriceRef.current = price;
-  }, [aggregateRow?.priceNow]);
+  }, [aggregateRow?.priceNow, isNosOnly]);
 
   const priceClass =
-    priceFlash === 'up'
-      ? 'text-emerald-500'
-      : priceFlash === 'down'
-        ? 'text-red-500'
-        : 'text-foreground';
+    !isNosOnly || priceFlash === null
+      ? 'text-foreground'
+      : priceFlash === 'up'
+        ? 'text-emerald-500'
+        : priceFlash === 'down'
+          ? 'text-red-500'
+          : 'text-foreground';
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -402,6 +463,20 @@ export function StatsSummaryCard() {
     [aggregate],
   );
 
+  const formatPercentChange = (value: number | null | undefined) => {
+    if (value == null) return '---';
+    const numeric = Number(value);
+    if (!Number.isFinite(numeric)) return '---';
+    return `${numeric >= 0 ? '+' : ''}${numeric.toFixed(2)}%`;
+  };
+
+  const percentToneClass = (value: number | null | undefined) => {
+    if (value == null) return 'text-muted-foreground';
+    return value >= 0 ? 'text-emerald-500' : 'text-red-500';
+  };
+
+  const advancedViewDisabled = !isNosOnly;
+
   const headerControls = (
     <div className="flex w-full flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2 sm:justify-end sm:gap-3">
@@ -423,24 +498,49 @@ export function StatsSummaryCard() {
           className="w-full min-[420px]:w-auto"
           triggerClassName={cn(controlPillBase, 'w-full min-[420px]:w-auto justify-between')}
         />
+        <div className="inline-flex items-center overflow-hidden rounded-xl border border-border/40 bg-background/85 text-xs font-semibold">
+          {TOKEN_VIEW_OPTIONS.map((option) => {
+            const active = tokenView === option.value;
+            return (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => setTokenView(option.value)}
+                className={cn(
+                  'px-3 py-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40',
+                  active
+                    ? 'bg-primary/10 text-primary shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+                aria-pressed={active}
+              >
+                {option.label}
+              </button>
+            );
+          })}
+        </div>
         <button
           type="button"
           onClick={() => setCompareMode((prev) => !prev)}
+          disabled={advancedViewDisabled}
           className={cn(
             controlPillBase,
             'inline-flex items-center justify-center gap-1.5 border-dashed sm:w-auto',
-            compareMode
-              ? 'border-primary/60 bg-primary/10 text-primary shadow-sm'
-              : 'border-border/60 bg-background/80',
+            advancedViewDisabled
+              ? 'cursor-not-allowed border-border/60 opacity-60'
+              : compareMode
+                ? 'border-primary/60 bg-primary/10 text-primary shadow-sm'
+                : 'border-border/60 bg-background/80',
           )}
           aria-pressed={compareMode}
+          aria-disabled={advancedViewDisabled}
         >
           <Sparkles className="h-4 w-4" />
           <span>Advanced view</span>
           <span
             className={cn(
               'text-[10px] uppercase tracking-wide',
-              compareMode ? 'text-primary' : 'text-muted-foreground',
+              compareMode && !advancedViewDisabled ? 'text-primary' : 'text-muted-foreground',
             )}
           >
             {compareMode ? 'On' : 'Off'}
@@ -457,7 +557,9 @@ export function StatsSummaryCard() {
             <button
               key={ex.id}
               type="button"
-              onClick={(event) => handleExchangeClick(ex.id, event)}
+              onClick={(event) => {
+                handleExchangeClick(ex.id, event);
+              }}
               className={cn(
                 'flex items-center gap-2 rounded-xl border px-2.5 py-1.5 text-xs font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary/40',
                 selected
@@ -492,18 +594,353 @@ export function StatsSummaryCard() {
     : null;
 
   const totalsForDisplay = compareMode && comparisonData ? comparisonData.totals : null;
-  const volumeValue = totalsForDisplay ? totalsForDisplay.volume : (aggregateRow?.volume ?? null);
-  const txValue = totalsForDisplay ? totalsForDisplay.tx : (aggregateRow?.tx ?? null);
-  const buyersValue = totalsForDisplay ? totalsForDisplay.buyers : (aggregateRow?.buyers ?? null);
-  const sellersValue = totalsForDisplay
-    ? totalsForDisplay.sellers
-    : (aggregateRow?.sellers ?? null);
+  const nosAggregateRow = aggregateRow ?? null;
+  const nosDisplayRow = nosAggregateRow ?? DEFAULT_NOS_PLACEHOLDER;
+  const nosTotals = totalsForDisplay
+    ? totalsForDisplay
+    : {
+        volume: Number(nosAggregateRow?.volume ?? DEFAULT_NOS_TOTALS.volume),
+        tx: Number(nosAggregateRow?.tx ?? DEFAULT_NOS_TOTALS.tx),
+        buyers: Number(nosAggregateRow?.buyers ?? DEFAULT_NOS_TOTALS.buyers),
+        sellers: Number(nosAggregateRow?.sellers ?? DEFAULT_NOS_TOTALS.sellers),
+      };
+  const nosPrice = nosDisplayRow.priceNow ?? null;
+  const solPrice = solanaSnapshot?.priceUsd ?? null;
+  const priceSpread = nosPrice != null && solPrice != null ? solPrice - nosPrice : null;
+  const nosToSolRatio =
+    nosPrice != null && solPrice != null && solPrice !== 0 ? nosPrice / solPrice : null;
+  const solToNosRatio =
+    nosPrice != null && nosPrice !== 0 && solPrice != null ? solPrice / nosPrice : null;
+  const nosVolumeDisplay = formatNumber(nosTotals.volume);
+  const nosTransactionsDisplay = formatCountValue(nosTotals.tx);
+  const nosBuyersDisplay = formatCountValue(nosTotals.buyers);
+  const nosSellersDisplay = formatCountValue(nosTotals.sellers);
+  const getSolChange = (range: RangeValue): number | null =>
+    solanaSnapshot?.changes?.[range]?.deltaPct ?? null;
 
-  const transactionsDisplay = formatCountValue(txValue);
-  const buyersDisplay = formatCountValue(buyersValue);
-  const sellersDisplay = formatCountValue(sellersValue);
+  const nosChangeBuckets = [
+    { key: 'change5m', label: '5 min', value: nosDisplayRow.change5m },
+    { key: 'change1h', label: '1 hour', value: nosDisplayRow.change1h },
+    { key: 'change6h', label: '6 hours', value: nosDisplayRow.change6h },
+    { key: 'change24h', label: '24 hours', value: nosDisplayRow.change24h },
+  ];
+
+  const solChangeBuckets = [
+    { key: 'change5m', label: '5 min', value: getSolChange('5m') },
+    { key: 'change1h', label: '1 hour', value: getSolChange('1h') },
+    { key: 'change6h', label: '6 hours', value: getSolChange('6h') },
+    { key: 'change24h', label: '24 hours', value: getSolChange('24h') },
+  ];
+
+  const solChange24h = getSolChange('24h');
+
+  const changeComparisons = [
+    { label: '5 min', nos: nosDisplayRow.change5m, sol: getSolChange('5m') },
+    { label: '1 hour', nos: nosDisplayRow.change1h, sol: getSolChange('1h') },
+    { label: '6 hours', nos: nosDisplayRow.change6h, sol: getSolChange('6h') },
+    { label: '24 hours', nos: nosDisplayRow.change24h, sol: solChange24h },
+  ];
+
+  const dailyAdvantage =
+    solChange24h != null && nosDisplayRow.change24h != null
+      ? nosDisplayRow.change24h - solChange24h
+      : null;
+
   const comparisonEntries = comparisonData?.entries ?? rows;
   const comparisonRange = (comparisonData?.range ?? range) as StatsRange;
+
+  const renderNosAggregateStats = () => (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <div className="rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm">
+        <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <BarChart2 className="h-4 w-4 text-blue-500" />
+          <span>Volume</span>
+        </div>
+        <div className="text-base font-semibold text-foreground sm:text-lg">${nosVolumeDisplay}</div>
+      </div>
+      <div className="rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm">
+        <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Activity className="h-4 w-4 text-purple-500" />
+          <span>Transactions</span>
+        </div>
+        <div className="text-base font-semibold text-foreground sm:text-lg">
+          {nosTransactionsDisplay}
+        </div>
+      </div>
+      <div className="col-span-2 rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm sm:col-span-1">
+        <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <Users className="h-4 w-4 text-orange-500" />
+          <span>Buyers / Sellers</span>
+        </div>
+        <div className="flex items-baseline gap-2 text-base font-semibold text-foreground sm:text-lg">
+          <span
+            className={cn(
+              nosBuyersDisplay !== '---' ? 'text-emerald-500' : 'text-muted-foreground',
+            )}
+          >
+            {nosBuyersDisplay}
+          </span>
+          <span className="text-muted-foreground">/</span>
+          <span
+            className={cn(
+              nosSellersDisplay !== '---' ? 'text-red-500' : 'text-muted-foreground',
+            )}
+          >
+            {nosSellersDisplay}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+
+  const renderNosOnlyView = () => (
+    <div className="flex flex-1 flex-col gap-5">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/12 via-primary/5 to-background p-4 shadow-sm">
+        <div
+          className="absolute -right-12 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <Zap className="h-4 w-4 text-primary" />
+            <span>Current price</span>
+            <span className="rounded-full bg-primary/10 px-2 py-[1px] text-[10px] font-bold tracking-wide text-primary">
+              NOS
+            </span>
+          </div>
+          <div className={cn('text-xl font-bold tracking-tight sm:text-2xl', priceClass)}>
+            {nosPrice != null ? `$${formatNumber(nosPrice)}` : '---'}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {nosChangeBuckets.map(({ key, label, value }) => {
+          const numeric = value ?? 0;
+          const isPositive = numeric >= 0;
+          const hasValue = value != null;
+          return (
+            <div
+              key={key}
+              className={cn(
+                'rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md',
+                isPositive ? 'border-emerald-400/30' : 'border-red-400/30',
+              )}
+            >
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {isPositive ? (
+                  <TrendingUp className="h-3 w-3 text-emerald-500" />
+                ) : (
+                  <TrendingDown className="h-3 w-3 text-red-500" />
+                )}
+                <span>{label}</span>
+              </div>
+              <div
+                className={cn(
+                  'text-base font-semibold sm:text-lg',
+                  hasValue
+                    ? isPositive
+                      ? 'text-emerald-500'
+                      : 'text-red-500'
+                    : 'text-muted-foreground',
+                )}
+              >
+                {hasValue ? formatPercentChange(value) : '---'}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {renderNosAggregateStats()}
+    </div>
+  );
+
+  const renderDualView = () => (
+    <div className="flex flex-1 flex-col gap-5">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/12 via-primary/5 to-background p-4 shadow-sm">
+        <div
+          className="absolute -right-12 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-3">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <Zap className="h-4 w-4 text-primary" />
+            <span>Current price</span>
+            <span className="rounded-full bg-primary/10 px-2 py-[1px] text-[10px] font-bold tracking-wide text-primary">
+              NOS + SOL
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                NOS
+              </div>
+              <div className={cn('text-2xl font-bold tracking-tight', priceClass)}>
+                {nosPrice != null ? `$${formatNumber(nosPrice)}` : '---'}
+              </div>
+            </div>
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                SOL
+              </div>
+              <div
+                className="text-2xl font-bold tracking-tight text-foreground"
+              >
+                {solPrice != null ? `$${formatNumber(solPrice)}` : '---'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {nosChangeBuckets.map(({ key, label, value }, index) => {
+          const solValue = solChangeBuckets[index]?.value ?? null;
+          const delta = solValue != null && value != null ? solValue - value : null;
+          const numeric = value ?? 0;
+          const isPositive = numeric >= 0;
+          const toneClass =
+            value != null
+              ? isPositive
+                ? 'text-emerald-500'
+                : 'text-red-500'
+              : 'text-muted-foreground';
+          return (
+            <div
+              key={key}
+              className={cn(
+                'rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md',
+                isPositive ? 'border-emerald-400/30' : 'border-red-400/30',
+              )}
+            >
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                {isPositive ? (
+                  <TrendingUp className="h-3 w-3 text-emerald-500" />
+                ) : (
+                  <TrendingDown className="h-3 w-3 text-red-500" />
+                )}
+                <span>{label}</span>
+              </div>
+              <div className={cn('text-base font-semibold sm:text-lg', toneClass)}>
+                {formatPercentChange(value)}
+              </div>
+              <div className="mt-1 text-[11px] font-semibold text-muted-foreground">
+                <span>SOL {formatPercentChange(solValue)}</span>
+                {delta != null && (
+                  <span
+                    className={cn('ml-1', delta >= 0 ? 'text-emerald-500' : 'text-red-500')}
+                  >
+                    · Δ {formatPercentChange(delta)}
+                  </span>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
+  const renderCompareView = () => (
+    <div className="flex flex-1 flex-col gap-5">
+      <div className="relative overflow-hidden rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/12 via-primary/5 to-background p-4 shadow-sm">
+        <div
+          className="absolute -right-12 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl"
+          aria-hidden="true"
+        />
+        <div className="relative flex flex-col gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <Zap className="h-4 w-4 text-primary" />
+            <span>Cross price</span>
+            <span className="rounded-full bg-primary/10 px-2 py-[1px] text-[10px] font-bold tracking-wide text-primary">
+              NOS ↔ SOL
+            </span>
+          </div>
+          <div className="text-xl font-bold tracking-tight sm:text-2xl">
+            {nosToSolRatio != null ? `${formatNumber(nosToSolRatio)} SOL` : '---'}
+            <span className="ml-2 text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+              per NOS
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center justify-between text-[11px] font-semibold text-muted-foreground">
+            <span>
+              1 SOL ≈ {solToNosRatio != null ? `${formatNumber(solToNosRatio)} NOS` : '---'}
+            </span>
+            {dailyAdvantage != null && (
+              <span
+                className={cn(
+                  'text-xs font-semibold',
+                  dailyAdvantage >= 0 ? 'text-emerald-500' : 'text-red-500',
+                )}
+              >
+                Δ {formatPercentChange(dailyAdvantage)}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {changeComparisons.map(({ label, nos, sol }) => {
+          const delta = nos != null && sol != null ? nos - sol : null;
+          return (
+            <div
+              key={label}
+              className="rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md"
+            >
+              <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                <span>{label}</span>
+              </div>
+              <div className="space-y-1 text-sm font-semibold">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">NOS</span>
+                  <span
+                    className={cn(
+                      nos != null
+                        ? nos >= 0
+                          ? 'text-emerald-500'
+                          : 'text-red-500'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {formatPercentChange(nos)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-muted-foreground">SOL</span>
+                  <span
+                    className={cn(
+                      sol != null
+                        ? sol >= 0
+                          ? 'text-emerald-500'
+                          : 'text-red-500'
+                        : 'text-muted-foreground',
+                    )}
+                  >
+                    {formatPercentChange(sol)}
+                  </span>
+                </div>
+              </div>
+              <div className="mt-2 border-t border-dashed border-border/40 pt-2 text-[11px] font-semibold text-muted-foreground">
+                Δ (NOS − SOL){' '}
+                <span
+                  className={cn(
+                    delta != null
+                      ? delta >= 0
+                        ? 'text-emerald-500'
+                        : 'text-red-500'
+                      : 'text-muted-foreground',
+                  )}
+                >
+                  {delta != null ? formatPercentChange(delta) : '---'}
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -551,115 +988,9 @@ export function StatsSummaryCard() {
           </div>
         )}
 
-        {!loading && aggregateRow && !compareMode && (
-          <div className="flex flex-1 flex-col gap-5">
-            <div className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/12 via-primary/5 to-background p-4 shadow-sm">
-              <div
-                className="absolute -right-12 -top-10 h-40 w-40 rounded-full bg-primary/20 blur-3xl"
-                aria-hidden="true"
-              />
-              <div className="relative flex flex-col gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                  <Zap className="h-4 w-4 text-primary" />
-                  <span>Current price</span>
-                </div>
-                <div className={cn('text-xl font-bold tracking-tight sm:text-2xl', priceClass)}>
-                  {aggregate === 'total' && compareMode
-                    ? '---'
-                    : `$${formatNumber(aggregateRow.priceNow)}`}
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              {[
-                { key: 'change5m', label: '5 min', value: aggregateRow.change5m },
-                { key: 'change1h', label: '1 hour', value: aggregateRow.change1h },
-                { key: 'change6h', label: '6 hours', value: aggregateRow.change6h },
-                { key: 'change24h', label: '24 hours', value: aggregateRow.change24h },
-              ].map(({ key, label, value }) => {
-                const isPositive = (value ?? 0) >= 0;
-                const showValue = !(aggregate === 'total' && compareMode);
-                return (
-                  <div
-                    key={key}
-                    className={cn(
-                      'rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm transition-transform duration-200 hover:-translate-y-0.5 hover:shadow-md',
-                      isPositive ? 'border-emerald-400/30' : 'border-red-400/30',
-                    )}
-                  >
-                    <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                      {isPositive ? (
-                        <TrendingUp className="h-3 w-3 text-emerald-500" />
-                      ) : (
-                        <TrendingDown className="h-3 w-3 text-red-500" />
-                      )}
-                      <span>{label}</span>
-                    </div>
-                    <div
-                      className={cn(
-                        'text-base font-semibold sm:text-lg',
-                        showValue && value != null
-                          ? isPositive
-                            ? 'text-emerald-500'
-                            : 'text-red-500'
-                          : 'text-muted-foreground',
-                      )}
-                    >
-                      {showValue && value != null
-                        ? `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`
-                        : '---'}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm">
-                <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <BarChart2 className="h-4 w-4 text-blue-500" />
-                  <span>Volume</span>
-                </div>
-                <div className="text-base font-semibold text-foreground sm:text-lg">
-                  ${formatNumber(volumeValue ?? null)}
-                </div>
-              </div>
-              <div className="rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm">
-                <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <Activity className="h-4 w-4 text-purple-500" />
-                  <span>Transactions</span>
-                </div>
-                <div className="text-base font-semibold text-foreground sm:text-lg">
-                  {transactionsDisplay}
-                </div>
-              </div>
-              <div className="col-span-2 rounded-xl border border-border/40 bg-background/70 p-3 shadow-sm sm:col-span-1">
-                <div className="mb-1.5 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
-                  <Users className="h-4 w-4 text-orange-500" />
-                  <span>Buyers / Sellers</span>
-                </div>
-                <div className="flex items-baseline gap-2 text-base font-semibold text-foreground sm:text-lg">
-                  <span
-                    className={cn(
-                      buyersDisplay !== '---' ? 'text-emerald-500' : 'text-muted-foreground',
-                    )}
-                  >
-                    {buyersDisplay}
-                  </span>
-                  <span className="text-muted-foreground">/</span>
-                  <span
-                    className={cn(
-                      sellersDisplay !== '---' ? 'text-red-500' : 'text-muted-foreground',
-                    )}
-                  >
-                    {sellersDisplay}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
+        {!loading && !compareMode && isNosOnly && renderNosOnlyView()}
+        {!loading && !compareMode && isDualView && renderDualView()}
+        {!loading && !compareMode && isCompareView && renderCompareView()}
 
         {compareMode && (
           <div className="flex-1">

@@ -2,6 +2,7 @@ export type MonitorWsChannel =
   | 'monitor.events'
   | 'monitor.stats'
   | 'monitor.metrics'
+  | 'monitor.solanaPrice'
   | 'monitor.limitWall'
   | 'monitor.orderBookChart'
   | 'monitor.dcaPlans'
