@@ -8,6 +8,7 @@ export interface MonitorEventRow {
   id?: number | string;
   event_time?: string;
   venue?: string;
+  venue_type?: string;
   event_kind?: string;
   side?: string;
   base_asset?: string;
@@ -30,6 +31,12 @@ export interface MonitorEventRow {
   trade_link?: string;
   market_url?: string;
   trade_url?: string;
+  actor_wallet_id?: number;
+  actor_address?: string;
+  actor_label?: string | null;
+  actor_category?: string | null;
+  actor_role?: string | null;
+  actor_stats?: unknown;
   [key: string]: unknown;
 }
 

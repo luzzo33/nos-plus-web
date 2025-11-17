@@ -25,6 +25,7 @@ import {
   Key,
   BookText,
   Newspaper,
+  PieChart,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { LanguageSwitcher } from '@/components/ui/LanguageSwitcher';
@@ -83,6 +84,12 @@ export function Navbar() {
           label: t('holders'),
           icon: Users,
           description: t('descriptions.holders'),
+        },
+        {
+          href: '/tokenomics',
+          label: t('tokenomics'),
+          icon: PieChart,
+          description: t('descriptions.tokenomics'),
         },
       ],
     },

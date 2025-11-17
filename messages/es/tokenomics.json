@@ -1,0 +1,81 @@
+{
+  "eyebrow": "Propuesta NNP-0001",
+  "title": "Seguimiento de la votación",
+  "subtitle": "",
+  "statusHeading": "Estado actual",
+  "statusSubheading": "Actualizado {time}",
+  "statusFallback": "Esperando el primer snapshot on-chain…",
+  "cards": {
+    "yes": "Votos YES",
+    "no": "Votos NO",
+    "total": "Votos totales",
+    "change": "Delta 24 h"
+  },
+  "chart": {
+    "title": "Histórico de votos",
+    "description": "Tomamos un snapshot cada cinco minutos para contexto histórico.",
+    "yAxis": "Votos",
+    "tooltip": {
+      "yes": "YES",
+      "no": "NO",
+      "total": "Total",
+      "timestamp": "Snapshot"
+    }
+  },
+  "distribution": {
+    "title": "",
+    "yes": "",
+    "no": ""
+  },
+  "footerNote": "Seguimos {yesOwner} (YES) y {noOwner} (NO).",
+  "error": "No pudimos cargar los datos de la votación. Inténtalo de nuevo más tarde.",
+  "emptyHistory": "Aquí verás la historia en cuanto exista el primer snapshot.",
+  "lastUpdatedRelative": "Última actualización hace {time}",
+  "refreshInterval": "Actualización automática cada 5 minutos",
+  "voteCta": {
+    "label": "Votar ahora",
+    "description": "El portal oficial vote.nosana.com gestiona el snapshot y la firma.",
+    "link": "https://vote.nosana.com"
+  },
+  "timer": {
+    "title": "La votación cierra en",
+    "endsOn": "Cierra el {date}",
+    "closed": "Cerró el {date}",
+    "note": "Después del cierre dejamos de generar snapshots para fijar el resultado final."
+  },
+  "addresses": {
+    "title": "Carteras oficiales",
+    "yesLabel": "Bóveda YES",
+    "noLabel": "Bóveda NO",
+    "view": "Ver en Solscan"
+  },
+  "meta": {
+    "updated": "Último snapshot",
+    "relative": "Última actualización",
+    "cadence": "Frecuencia de actualización"
+  },
+  "faq": {
+    "title": "Preguntas frecuentes",
+    "start": {
+      "question": "¿Cuándo comenzó la votación?",
+      "answer": "Comenzó el 17 de noviembre de 2025 a las 12:00 CET (11:00 UTC)."
+    },
+    "end": {
+      "question": "¿Cuándo termina?",
+      "answer": "Aceptamos votos hasta el 21 de noviembre de 2025 a las 12:00 CET. Luego fijamos el último snapshot."
+    },
+    "mechanics": {
+      "question": "¿Qué cambia NNP-0001?",
+      "answer": "Introduce colateral indexado al costo para hosts GPU, redirige las emisiones hacia oferta productiva, amplía el bucle de rebates dNOS y formaliza la reputación de hosts como base de recompensas."
+    },
+    "proposal": {
+      "question": "¿Dónde puedo leer la propuesta?",
+      "answer": "Consulta el documento completo en GitHub y sigue el debate en los canales oficiales de Nosana.",
+      "linkText": "Leer NNP-0001"
+    },
+    "safety": {
+      "question": "Aviso de seguridad",
+      "answer": "Este sitio es gestionado por la comunidad. Verifica siempre direcciones, anuncios y enlaces de voto en las fuentes oficiales de Nosana antes de firmar nada."
+    }
+  }
+}

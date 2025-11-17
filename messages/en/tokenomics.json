@@ -1,0 +1,81 @@
+{
+  "eyebrow": "Proposal NNP-0001",
+  "title": "Tokenomics Vote Tracker",
+  "subtitle": "", 
+  "statusHeading": "Current breakdown",
+  "statusSubheading": "Updated {time}",
+  "statusFallback": "Waiting for the first on-chain snapshot...",
+  "cards": {
+    "yes": "YES votes",
+    "no": "NO votes",
+    "total": "Total votes",
+    "change": "24h delta"
+  },
+  "chart": {
+    "title": "Vote weight history",
+    "description": "Snapshots are captured every five minutes for historical context.",
+    "yAxis": "Votes",
+    "tooltip": {
+      "yes": "YES",
+      "no": "NO",
+      "total": "Total",
+      "timestamp": "Snapshot"
+    }
+  },
+  "distribution": {
+    "title": "",
+    "yes": "",
+    "no": ""
+  },
+  "footerNote": "Tracked from {yesOwner} (YES) and {noOwner} (NO).",
+  "error": "Unable to load the current vote snapshot. Please try again shortly.",
+  "emptyHistory": "History will appear after the first tracker capture.",
+  "lastUpdatedRelative": "Last refreshed {time} ago",
+  "refreshInterval": "Auto-refresh every 5 minutes",
+  "voteCta": {
+    "label": "Cast your vote",
+    "description": "The official portal at vote.nosana.com handles the staking snapshot and signature.",
+    "link": "https://vote.nosana.com"
+  },
+  "timer": {
+    "title": "Voting closes in",
+    "endsOn": "Voting closes on {date}",
+    "closed": "Voting closed on {date}",
+    "note": "Snapshots pause once the deadline passes so the final result stays immutable."
+  },
+  "addresses": {
+    "title": "Official vote wallets",
+    "yesLabel": "YES vault",
+    "noLabel": "NO vault",
+    "view": "View on Solscan"
+  },
+  "meta": {
+    "updated": "Latest snapshot",
+    "relative": "Last refreshed",
+    "cadence": "Update cadence"
+  },
+  "faq": {
+    "title": "Voting FAQ",
+    "start": {
+      "question": "When did the vote start?",
+      "answer": "Voting opened on November 17, 2025 at 12:00 CET (11:00 UTC)."
+    },
+    "end": {
+      "question": "When does voting finish?",
+      "answer": "Ballots are accepted until November 21, 2025 at 12:00 CET. After that the tracker locks in the last on-chain snapshot."
+    },
+    "mechanics": {
+      "question": "What does NNP-0001 change?",
+      "answer": "The proposal introduces cost-indexed staking collateral for GPU hosts, retargets emissions toward productive supply, extends the dNOS rebate loop, and formalises host reputation so rewards follow reliability."
+    },
+    "proposal": {
+      "question": "Where can I read the proposal?",
+      "answer": "Review the full text on GitHub and follow the debate in official Nosana channels.",
+      "linkText": "Read NNP-0001"
+    },
+    "safety": {
+      "question": "Safety reminder",
+      "answer": "This tracker is community-run. Always verify addresses, announcements, and vote links with official Nosana sources before signing anything."
+    }
+  }
+}

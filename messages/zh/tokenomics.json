@@ -1,0 +1,81 @@
+{
+  "eyebrow": "提案 NNP-0001",
+  "title": "Tokenomics 投票看板",
+  "subtitle": "",
+  "statusHeading": "目前狀態",
+  "statusSubheading": "更新時間 {time}",
+  "statusFallback": "等待第一筆鏈上 snapshot …",
+  "cards": {
+    "yes": "YES 票數",
+    "no": "NO 票數",
+    "total": "總票數",
+    "change": "24 小時變化"
+  },
+  "chart": {
+    "title": "票數歷史",
+    "description": "每五分鐘保存一次 snapshot，建立完整歷史紀錄。",
+    "yAxis": "票數",
+    "tooltip": {
+      "yes": "YES",
+      "no": "NO",
+      "total": "合計",
+      "timestamp": "Snapshot"
+    }
+  },
+  "distribution": {
+    "title": "",
+    "yes": "",
+    "no": ""
+  },
+  "footerNote": "目前追蹤 {yesOwner} (YES) 與 {noOwner} (NO)。",
+  "error": "無法載入最新投票資料，請稍後再試。",
+  "emptyHistory": "取得第一筆 snapshot 後會顯示歷史資料。",
+  "lastUpdatedRelative": "最後更新於 {time} 前",
+  "refreshInterval": "每 5 分鐘自動更新",
+  "voteCta": {
+    "label": "前往投票",
+    "description": "官方投票入口 vote.nosana.com 會處理 snapshot 與簽名。",
+    "link": "https://vote.nosana.com"
+  },
+  "timer": {
+    "title": "距離結束還有",
+    "endsOn": "投票將於 {date} 結束",
+    "closed": "投票已於 {date} 結束",
+    "note": "截止後停止拉取 RPC，以鎖定最終結果。"
+  },
+  "addresses": {
+    "title": "官方投票錢包",
+    "yesLabel": "YES 金庫",
+    "noLabel": "NO 金庫",
+    "view": "在 Solscan 查看"
+  },
+  "meta": {
+    "updated": "最新快照",
+    "relative": "最近刷新",
+    "cadence": "更新頻率"
+  },
+  "faq": {
+    "title": "投票 FAQ",
+    "start": {
+      "question": "投票什麼時候開始？",
+      "answer": "2025 年 11 月 17 日 12:00 CET (UTC+1) 正式開始。"
+    },
+    "end": {
+      "question": "什麼時候結束？",
+      "answer": "投票接受至 2025 年 11 月 21 日 12:00 CET，之後會將最後的 snapshot 固定。"
+    },
+    "mechanics": {
+      "question": "NNP-0001 主要內容？",
+      "answer": "包含成本指數化的 GPU Host 保證金、將通膨獎勵導向有效供給、延伸 dNOS 回饋循環，並以 Host 信譽作為獎勵依據。"
+    },
+    "proposal": {
+      "question": "哪裡閱讀完整提案？",
+      "answer": "可在 GitHub 查看全文，並留意 Nosana 官方社群的訊息。",
+      "linkText": "閱讀 NNP-0001"
+    },
+    "safety": {
+      "question": "安全提醒",
+      "answer": "此頁屬於社群工具，投票前請務必確認地址與連結皆來自 Nosana 官方渠道。"
+    }
+  }
+}

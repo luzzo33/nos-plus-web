@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { monitorWsClient, type SubscriptionListener } from '@/lib/monitor/ws-client';
 import type { MonitorEventRow } from '@/lib/api/monitor-client';
-import type { LiveMonitorEvent, LiveStreamOptions, LinkedOrderSummary } from './liveTypes';
+import type {
+  LiveMonitorEvent,
+  LiveStreamOptions,
+  LinkedOrderSummary,
+  WalletStatsWindow,
+} from './liveTypes';
 import { getMonitorApiKey } from '@/lib/api/monitorConfig';
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -207,6 +212,88 @@ function toLinkedOrders(value: unknown): LinkedOrderSummary[] | null {
   return entries.length ? entries : null;
 }
 
+function parseActorStats(value: unknown): WalletStatsWindow | null {
+  const metadata =
+    parseMetadata(value) ??
+    (typeof value === 'object' && value !== null && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : null);
+  if (!metadata) return null;
+  const readNumber = (keys: string[], fallback = 0) => {
+    for (const key of keys) {
+      const candidate = toNumber(metadata[key]);
+      if (candidate != null) return candidate;
+    }
+    return fallback;
+  };
+  const readNullableNumber = (keys: string[]) => {
+    for (const key of keys) {
+      const candidate = toNumber(metadata[key]);
+      if (candidate != null) return candidate;
+    }
+    return null;
+  };
+  const readTimestamp = (keys: string[]) => {
+    for (const key of keys) {
+      const candidate = normalizeTimestamp(metadata[key]);
+      if (candidate) return candidate;
+    }
+    return null;
+  };
+  const windowCandidate = metadata.window;
+  const windowLabel =
+    typeof windowCandidate === 'string' && windowCandidate.length ? windowCandidate : '30d';
+  const buyBaseAmount = readNumber(['buyBaseAmount', 'buy_base_amount']);
+  const sellBaseAmount = readNumber(['sellBaseAmount', 'sell_base_amount']);
+  const buyUsdValue = readNumber(['buyUsdValue', 'buy_usd_value']);
+  const sellUsdValue = readNumber(['sellUsdValue', 'sell_usd_value']);
+  const buyCount = readNumber(['buyCount', 'buy_count']);
+  const sellCount = readNumber(['sellCount', 'sell_count']);
+  const totalTradesRaw = readNumber(['totalTrades', 'total_trades']);
+  const avgTradeUsd = readNullableNumber(['avgTradeUsd', 'avg_trade_usd']) ?? null;
+  const largestTradeUsd = readNullableNumber(['largestTradeUsd', 'largest_trade_usd']);
+  const netBaseAmount =
+    readNullableNumber(['netBaseAmount', 'net_base_amount']) ?? buyBaseAmount - sellBaseAmount;
+  const netUsdValue =
+    readNullableNumber(['netUsdValue', 'net_usd_value']) ?? buyUsdValue - sellUsdValue;
+  const lastSeenAt = readTimestamp(['lastSeenAt', 'last_seen_at']);
+  const firstSeenAt = readTimestamp(['firstSeenAt', 'first_seen_at']);
+  const venuesCandidate = metadata['venues'];
+  const venuesRaw = Array.isArray(venuesCandidate) ? venuesCandidate : [];
+  const venues: WalletStatsWindow['venues'] = [];
+  for (const entry of venuesRaw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const bucket = entry as Record<string, unknown>;
+    const slugValue = bucket['slug'] ?? bucket['venue'];
+    const slug =
+      typeof slugValue === 'string' && slugValue.length
+        ? slugValue
+        : slugValue != null
+          ? String(slugValue)
+          : '';
+    if (!slug.length) continue;
+    const trades = toNumber(bucket['trades'] ?? bucket['count']) ?? 0;
+    venues.push({ slug, trades });
+  }
+  return {
+    window: windowLabel,
+    buyBaseAmount,
+    sellBaseAmount,
+    buyUsdValue,
+    sellUsdValue,
+    buyCount,
+    sellCount,
+    totalTrades: totalTradesRaw,
+    avgTradeUsd,
+    largestTradeUsd,
+    netBaseAmount,
+    netUsdValue,
+    lastSeenAt,
+    firstSeenAt,
+    venues,
+  };
+}
+
 function enrichEvent(row: MonitorEventRow): LiveMonitorEvent {
   const record = row as Record<string, unknown>;
   const metadata = parseMetadata(row.metadata);
@@ -243,6 +330,8 @@ function enrichEvent(row: MonitorEventRow): LiveMonitorEvent {
   const kindLower = eventKind.toLowerCase();
   const sideValue = pickString(sources, ['side']) ?? 'neutral';
   const venue = pickString(sources, ['venue', 'venue_slug', 'venueSlug']) ?? null;
+  const venueTypeRaw =
+    (record.venue_type as string | undefined) ?? pickString(sources, ['venue_type', 'venueType']);
   const planTypeRaw = pickString(sources, ['plan_type', 'planType']);
   const venueLower = venue?.toLowerCase() ?? '';
   const isJupiterVenue =
@@ -399,12 +488,23 @@ function enrichEvent(row: MonitorEventRow): LiveMonitorEvent {
           price: placementPrice ?? undefined,
         }
       : undefined;
+  const actorAddress =
+    pickString(sources, ['actor_address', 'actorAddress', 'wallet', 'wallet_address']) ?? undefined;
+  const actorLabel = pickString(sources, ['actor_label', 'actorLabel']) ?? undefined;
+  const actorCategory = pickString(sources, ['actor_category', 'actorCategory']) ?? undefined;
+  const actorRole = pickString(sources, ['actor_role', 'actorRole']) ?? undefined;
+  const actorStats =
+    parseActorStats(
+      (record as { actor_stats?: unknown }).actor_stats ??
+        (record as { actorStats?: unknown }).actorStats,
+    ) ?? undefined;
 
   return {
     id: idRaw,
     kind: eventKind as LiveMonitorEvent['kind'],
     side: sideValue as LiveMonitorEvent['side'],
     venue: venue ?? undefined,
+    venueType: venueTypeRaw ?? undefined,
     occurredAt,
     baseAmount: baseAmount ?? undefined,
     quoteAmount: quoteAmount ?? null,
@@ -432,6 +532,11 @@ function enrichEvent(row: MonitorEventRow): LiveMonitorEvent {
     linkedOrderKinds,
     linkedOrders,
     limitOrderPlacementDetails: limitOrderPlacementDetails ?? undefined,
+    actorAddress,
+    actorLabel,
+    actorCategory,
+    actorRole,
+    actorStats,
     narrative: narrative ?? undefined,
     timestampSource,
     ingestedAt: ingestionFallbackIso,
@@ -545,6 +650,23 @@ export function useMonitorStream(opts: LiveStreamOptions = {}) {
   const normalizedSide = side ?? null;
   const minUsdFilter =
     typeof minUsd === 'number' && Number.isFinite(minUsd) && minUsd > 0 ? minUsd : null;
+  const walletKey =
+    typeof opts.walletAddress === 'string' && opts.walletAddress.trim().length
+      ? opts.walletAddress.trim().toLowerCase()
+      : null;
+  const walletList = useMemo(() => {
+    if (!Array.isArray(opts.walletAddresses) || !opts.walletAddresses.length) {
+      return null;
+    }
+    const normalized = Array.from(
+      new Set(
+        opts.walletAddresses
+          .map((entry) => (typeof entry === 'string' ? entry.trim().toLowerCase() : ''))
+          .filter((entry) => entry.length),
+      ),
+    );
+    return normalized.length ? normalized : null;
+  }, [opts.walletAddresses]);
 
   const subscriptionParams = useMemo(() => {
     const payload: Record<string, unknown> = {};
@@ -555,8 +677,18 @@ export function useMonitorStream(opts: LiveStreamOptions = {}) {
     if (venueKey) payload.venues = venueKey.split('|');
     if (normalizedSide) payload.side = normalizedSide;
     if (minUsdFilter != null) payload.minUsd = minUsdFilter;
+    if (walletKey) payload.wallet = walletKey;
+    if (walletList && walletList.length) payload.wallets = walletList;
     return payload;
-  }, [opts.bootstrapLimit, kindKey, venueKey, normalizedSide, minUsdFilter]);
+  }, [
+    opts.bootstrapLimit,
+    kindKey,
+    venueKey,
+    normalizedSide,
+    minUsdFilter,
+    walletKey,
+    walletList,
+  ]);
 
   const pushEvents = useCallback(
     (rows: MonitorEventRow[], replace = false) => {

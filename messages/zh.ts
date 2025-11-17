@@ -25,6 +25,7 @@ import stakingAnalysis from './zh/stakingAnalysis.json';
 import status from './zh/status.json';
 import volume from './zh/volume.json';
 import widgets from './zh/widgets.json';
+import tokenomics from './zh/tokenomics.json';
 
 const navWithChangelog = {
   ...nav,
@@ -80,6 +81,7 @@ const zh = {
   status,
   volume,
   widgets,
+  tokenomics,
 };
 
 export default zh;

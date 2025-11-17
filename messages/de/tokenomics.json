@@ -1,0 +1,81 @@
+{
+  "eyebrow": "Vorschlag NNP-0001",
+  "title": "Tokenomics-Abstimmung",
+  "subtitle": "",
+  "statusHeading": "Aktueller Stand",
+  "statusSubheading": "Aktualisiert {time}",
+  "statusFallback": "Warte auf den ersten On-Chain-Snapshot …",
+  "cards": {
+    "yes": "YES-Stimmen",
+    "no": "NO-Stimmen",
+    "total": "Gesamtstimmen",
+    "change": "24h-Veränderung"
+  },
+  "chart": {
+    "title": "Historie der Stimmengewichtung",
+    "description": "Alle fünf Minuten wird ein neuer Snapshot gespeichert.",
+    "yAxis": "Stimmen",
+    "tooltip": {
+      "yes": "YES",
+      "no": "NO",
+      "total": "Gesamt",
+      "timestamp": "Snapshot"
+    }
+  },
+  "distribution": {
+    "title": "",
+    "yes": "",
+    "no": ""
+  },
+  "footerNote": "Verfolgt wird {yesOwner} (YES) und {noOwner} (NO).",
+  "error": "Die aktuellen Abstimmungsdaten konnten nicht geladen werden. Bitte später erneut versuchen.",
+  "emptyHistory": "Sobald der erste Snapshot vorliegt, erscheint die Historie hier.",
+  "lastUpdatedRelative": "Zuletzt aktualisiert vor {time}",
+  "refreshInterval": "Automatische Aktualisierung alle 5 Minuten",
+  "voteCta": {
+    "label": "Jetzt abstimmen",
+    "description": "Das offizielle Portal vote.nosana.com verarbeitet Snapshot und Signatur.",
+    "link": "https://vote.nosana.com"
+  },
+  "timer": {
+    "title": "Abstimmung endet in",
+    "endsOn": "Abstimmung endet am {date}",
+    "closed": "Abstimmung beendet am {date}",
+    "note": "Nach der Deadline werden keine neuen Snapshots mehr erstellt, damit das Endergebnis unverändert bleibt."
+  },
+  "addresses": {
+    "title": "Offizielle Abstimmungs-Wallets",
+    "yesLabel": "YES-Tresor",
+    "noLabel": "NO-Tresor",
+    "view": "Auf Solscan ansehen"
+  },
+  "meta": {
+    "updated": "Letzter Snapshot",
+    "relative": "Letzte Aktualisierung",
+    "cadence": "Update-Frequenz"
+  },
+  "faq": {
+    "title": "FAQ zur Abstimmung",
+    "start": {
+      "question": "Wann begann die Abstimmung?",
+      "answer": "Der Start war am 17. November 2025 um 12:00 CET (11:00 UTC)."
+    },
+    "end": {
+      "question": "Bis wann kann abgestimmt werden?",
+      "answer": "Stimmen werden bis zum 21. November 2025 um 12:00 CET angenommen. Danach wird der letzte Snapshot eingefroren."
+    },
+    "mechanics": {
+      "question": "Was ändert NNP-0001?",
+      "answer": "Der Vorschlag führt kostenindexierte Staking-Sicherheiten für GPU-Hosts ein, richtet Emissionen auf produktive Kapazität aus, erweitert den dNOS-Rebate-Loop und verankert Host-Reputation als Grundlage für Belohnungen."
+    },
+    "proposal": {
+      "question": "Wo finde ich den vollständigen Vorschlag?",
+      "answer": "Die komplette Vorlage liegt auf GitHub; Diskussionen laufen in den offiziellen Nosana-Kanälen.",
+      "linkText": "NNP-0001 lesen"
+    },
+    "safety": {
+      "question": "Sicherheitshinweis",
+      "answer": "Dieser Tracker ist Community-betrieben. Prüfe Adressen, Ankündigungen und Links immer über offizielle Nosana-Quellen, bevor du etwas signierst."
+    }
+  }
+}
