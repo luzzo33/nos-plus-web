@@ -25,6 +25,7 @@ import stakingAnalysis from './es/stakingAnalysis.json';
 import status from './es/status.json';
 import volume from './es/volume.json';
 import widgets from './es/widgets.json';
+import tokenomics from './es/tokenomics.json';
 
 const navWithChangelog = {
   ...nav,
@@ -80,6 +81,7 @@ const es = {
   status,
   volume,
   widgets,
+  tokenomics,
 };
 
 export default es;

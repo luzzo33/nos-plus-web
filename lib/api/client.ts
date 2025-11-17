@@ -14,6 +14,7 @@ import { StakingApiClient } from './staking-client';
 import { SentimentFeedbackApiClient } from './sentiment-feedback-client';
 import { BlogApiClient } from './blog-client';
 import { RichListApiClient } from './richlist-client';
+import { TokenomicsApiClient } from './tokenomics-client';
 
 import {
   ChartResponse,
@@ -72,6 +73,7 @@ class NOSApiClient {
   private stakingClient: StakingApiClient;
   private sentimentFeedbackClient: SentimentFeedbackApiClient;
   private blogClient: BlogApiClient;
+  private tokenomicsClient: TokenomicsApiClient;
 
   constructor() {
     this.priceClient = new PriceApiClient();
@@ -88,6 +90,7 @@ class NOSApiClient {
     this.stakingClient = new StakingApiClient();
     this.sentimentFeedbackClient = new SentimentFeedbackApiClient();
     this.blogClient = new BlogApiClient();
+    this.tokenomicsClient = new TokenomicsApiClient();
   }
 
   async getChartData(params: {
@@ -492,6 +495,10 @@ class NOSApiClient {
 
   async getBlogPost(slug: string, language?: string) {
     return this.blogClient.getPost(slug, language);
+  }
+
+  async getTokenomicsHistory(limit?: number) {
+    return this.tokenomicsClient.getHistory(limit);
   }
 }
 

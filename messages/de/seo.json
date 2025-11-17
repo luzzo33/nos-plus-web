@@ -115,6 +115,10 @@
     "volume": {
       "title": "Nosana Volumen-Analytik",
       "description": "Miss das NOS-Handelsvolumen je Börse, erkenne Liquiditätsverschiebungen und Momentum."
+    },
+    "tokenomics": {
+      "title": "NNP-0001 Tokenomics Vote | NOS.plus",
+      "description": "Überwache Live-YES/NO-Salden für den Nosana-Vorschlag NNP-0001 mit Fünf-Minuten-Snapshots."
     }
   }
 }

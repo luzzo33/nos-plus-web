@@ -115,6 +115,10 @@
     "volume": {
       "title": "Analisi del volume Nosana",
       "description": "Misura i volumi di trading NOS sulle diverse piattaforme, individua cambi di liquidità e segnali di momentum."
+    },
+    "tokenomics": {
+      "title": "Voto tokenomics NNP-0001 | NOS.plus",
+      "description": "Monitora in tempo reale i saldi YES/NO della proposta Nosana NNP-0001 con snapshot ogni cinque minuti."
     }
   }
 }

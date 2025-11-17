@@ -1,0 +1,81 @@
+{
+  "eyebrow": "Proposta NNP-0001",
+  "title": "Monitor voto Tokenomics",
+  "subtitle": "",
+  "statusHeading": "Situazione attuale",
+  "statusSubheading": "Aggiornato {time}",
+  "statusFallback": "In attesa del primo snapshot on-chain…",
+  "cards": {
+    "yes": "Voti YES",
+    "no": "Voti NO",
+    "total": "Voti totali",
+    "change": "Variazione 24 h"
+  },
+  "chart": {
+    "title": "Cronologia dei voti",
+    "description": "Un nuovo snapshot viene salvato ogni cinque minuti.",
+    "yAxis": "Voti",
+    "tooltip": {
+      "yes": "YES",
+      "no": "NO",
+      "total": "Totale",
+      "timestamp": "Snapshot"
+    }
+  },
+  "distribution": {
+    "title": "",
+    "yes": "",
+    "no": ""
+  },
+  "footerNote": "Monitoriamo {yesOwner} (YES) e {noOwner} (NO).",
+  "error": "Impossibile caricare il voto corrente. Riprova più tardi.",
+  "emptyHistory": "La cronologia apparirà non appena avremo il primo snapshot.",
+  "lastUpdatedRelative": "Ultimo aggiornamento {time} fa",
+  "refreshInterval": "Aggiornamento automatico ogni 5 minuti",
+  "voteCta": {
+    "label": "Partecipa al voto",
+    "description": "Il portale ufficiale vote.nosana.com gestisce snapshot e firma.",
+    "link": "https://vote.nosana.com"
+  },
+  "timer": {
+    "title": "La votazione termina tra",
+    "endsOn": "Termina il {date}",
+    "closed": "Conclusa il {date}",
+    "note": "Dopo la scadenza non elaboriamo altri snapshot per preservare il risultato finale."
+  },
+  "addresses": {
+    "title": "Wallet ufficiali",
+    "yesLabel": "Vault YES",
+    "noLabel": "Vault NO",
+    "view": "Apri su Solscan"
+  },
+  "meta": {
+    "updated": "Ultimo snapshot",
+    "relative": "Ultimo aggiornamento",
+    "cadence": "Frequenza di aggiornamento"
+  },
+  "faq": {
+    "title": "FAQ sul voto",
+    "start": {
+      "question": "Quando è iniziato il voto?",
+      "answer": "Il 17 novembre 2025 alle 12:00 CET (11:00 UTC)."
+    },
+    "end": {
+      "question": "Quando termina?",
+      "answer": "Le schede vengono accettate fino al 21 novembre 2025 alle 12:00 CET; poi fissiamo l’ultimo snapshot."
+    },
+    "mechanics": {
+      "question": "Cosa introduce NNP-0001?",
+      "answer": "Introduce un collaterale indicizzato ai costi per gli host GPU, ridireziona le emissioni verso l’offerta produttiva, amplia il ciclo di rebate dNOS e formalizza la reputazione degli host come base dei premi."
+    },
+    "proposal": {
+      "question": "Dove posso leggerla?",
+      "answer": "Il testo completo è su GitHub e se ne discute nei canali ufficiali Nosana.",
+      "linkText": "Leggi NNP-0001"
+    },
+    "safety": {
+      "question": "Promemoria di sicurezza",
+      "answer": "Questo tracker è realizzato dalla community. Verifica sempre indirizzi, annunci e link al voto tramite i canali ufficiali Nosana prima di firmare."
+    }
+  }
+}

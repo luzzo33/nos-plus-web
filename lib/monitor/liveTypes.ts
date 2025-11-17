@@ -9,6 +9,7 @@ export interface LiveMonitorEvent {
   id: number | string;
   kind: 'swap' | 'limit' | 'dca_execution' | 'transfer' | string;
   side: 'buy' | 'sell' | 'neutral';
+  venueType?: 'cex' | 'dex' | 'aggregator' | string;
   baseSymbol?: string;
   quoteSymbol?: string | null;
   baseMint?: string | null;
@@ -20,6 +21,11 @@ export interface LiveMonitorEvent {
   occurredAt: string;
   timestampSource?: 'stream' | 'db' | 'unknown';
   venue?: string;
+  actorAddress?: string | null;
+  actorLabel?: string | null;
+  actorCategory?: string | null;
+  actorRole?: string | null;
+  actorStats?: WalletStatsWindow | null;
   txHash?: string;
   externalId?: string | null;
   planId?: string | null | number;
@@ -46,6 +52,24 @@ export interface LiveMonitorEvent {
   sortTimestamp?: number | null;
 }
 
+export interface WalletStatsWindow {
+  window: string;
+  buyBaseAmount: number;
+  sellBaseAmount: number;
+  buyUsdValue: number;
+  sellUsdValue: number;
+  buyCount: number;
+  sellCount: number;
+  totalTrades: number;
+  avgTradeUsd: number | null;
+  largestTradeUsd: number | null;
+  netBaseAmount: number;
+  netUsdValue: number;
+  lastSeenAt: string | null;
+  firstSeenAt: string | null;
+  venues: Array<{ slug: string; trades: number }>;
+}
+
 export interface LiveStreamOptions {
   kinds?: string[];
   side?: 'buy' | 'sell' | 'neutral';
@@ -56,4 +80,6 @@ export interface LiveStreamOptions {
   debug?: boolean;
   minUsd?: number;
   idOnlyMode?: boolean;
+  walletAddress?: string;
+  walletAddresses?: string[];
 }

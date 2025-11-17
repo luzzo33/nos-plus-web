@@ -115,6 +115,10 @@
     "volume": {
       "title": "Nosana volume analytics",
       "description": "Measure NOS trading volume across venues, uncover liquidity shifts, and spot momentum."
+    },
+    "tokenomics": {
+      "title": "NNP-0001 tokenomics vote | NOS.plus",
+      "description": "Monitor live YES/NO balances for the Nosana NNP-0001 proposal with five-minute on-chain snapshots."
     }
   }
 }

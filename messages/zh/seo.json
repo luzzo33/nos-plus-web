@@ -115,6 +115,10 @@
     "volume": {
       "title": "Nosana 成交量分析",
       "description": "衡量各交易平台的 NOS 成交量，识别流动性变化与市场动量。"
+    },
+    "tokenomics": {
+      "title": "NNP-0001 Tokenomics 投票 | NOS.plus",
+      "description": "以 5 分钟为间隔追踪 Nosana NNP-0001 提案的 YES/NO 实时余额。"
     }
   }
 }

@@ -3,9 +3,9 @@ import React, { useMemo, useRef, useState, useCallback, useEffect } from 'react'
 import Image from 'next/image';
 import { FixedSizeList as List } from 'react-window';
 import type { FixedSizeList as FixedSizeListRef } from 'react-window';
-import { Activity, ExternalLink, Settings, X } from 'lucide-react';
+import { Activity, ExternalLink, Settings, X, Filter, Copy } from 'lucide-react';
 import { useMonitorStream } from '@/lib/monitor/useMonitorStream';
-import type { LiveMonitorEvent } from '@/lib/monitor/liveTypes';
+import type { LiveMonitorEvent, WalletStatsWindow } from '@/lib/monitor/liveTypes';
 import { cn } from '@/lib/utils';
 import CustomDropdown from '@/components/ui/CustomDropdown';
 import { Tooltip } from '@/components/ui/Tooltip';
@@ -277,6 +277,42 @@ function computePlacementDetails(evt: LiveMonitorEvent): PlacementSnapshot {
   return snapshot;
 }
 
+function formatAddressTail(address?: string | null, tail = 5) {
+  if (!address) return '—';
+  const trimmed = address.trim();
+  if (!trimmed.length) return '—';
+  return trimmed.slice(-tail);
+}
+
+function formatAddressBounds(address?: string | null, leading = 5, trailing = 5) {
+  if (!address) return '—';
+  const trimmed = address.trim();
+  if (!trimmed.length) return '—';
+  if (trimmed.length <= leading + trailing) return trimmed;
+  return `${trimmed.slice(0, leading)}…${trimmed.slice(-trailing)}`;
+}
+
+function formatWalletCategory(category?: string | null) {
+  if (!category) return 'Unknown (not yet classified)';
+  const normalized = category.toLowerCase();
+  switch (normalized) {
+    case 'unknown':
+      return 'Unknown (not yet classified)';
+    case 'market_maker':
+      return 'Market maker';
+    case 'team':
+      return 'Team';
+    case 'exchange':
+      return 'Exchange';
+    case 'whale':
+      return 'Whale';
+    case 'retail':
+      return 'Retail';
+    default:
+      return category.replace(/_/g, ' ');
+  }
+}
+
 function deriveDisplayTotal(evt: LiveMonitorEvent): { value: number | null; symbol: string } {
   const placement = resolvePlacementDetails(evt);
   const displayedBase = getDisplayBaseAmount(evt);
@@ -439,7 +475,7 @@ function actionLabel(evt: LiveMonitorEvent) {
   }
   if (k.includes('swap') || k.includes('trade')) {
     const sideLabel = (evt.side || 'TRADE').toUpperCase();
-    return venuePretty ? `${sideLabel} (${venuePretty})` : sideLabel;
+    return sideLabel;
   }
   return (evt.kind || 'EVENT').toUpperCase();
 }
@@ -697,6 +733,8 @@ function Row({
     nowMs: number;
     isMobile: boolean;
     showIdColumn: boolean;
+    activeWalletFilter: string | null;
+    onAddressFilter?: (address: string) => void;
   };
 }) {
   const evt = data.items[index];
@@ -768,14 +806,117 @@ function Row({
       : '';
   const desktopGrid = data.showIdColumn ? DESKTOP_GRID_WITH_ID : DESKTOP_GRID_NO_ID;
   const mobileGrid = data.showIdColumn ? MOBILE_GRID_WITH_ID : MOBILE_GRID;
+  const allowExternalLink = evt.venueType ? evt.venueType !== 'cex' : true;
+  const matchesWalletFilter =
+    !!data.activeWalletFilter &&
+    !!evt.actorAddress &&
+    evt.actorAddress.toLowerCase().includes(data.activeWalletFilter);
+  const hasActor = Boolean(evt.actorAddress);
+  const traderLabel =
+    evt.actorAddress ? formatAddressTail(evt.actorAddress, 5) : evt.actorLabel ?? '—';
+  const traderTooltip =
+    hasActor && evt.actorAddress
+      ? (
+          <TraderTooltipContent
+            event={evt}
+            stats={evt.actorStats ?? null}
+            onFilter={data.onAddressFilter}
+          />
+        )
+      : null;
+  const renderTraderButton = (variant: 'desktop' | 'mobile') => {
+    if (!hasActor || !evt.actorAddress) {
+      return (
+        <span className="z-[1] text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          CEX
+        </span>
+      );
+    }
+    const categoryLabel =
+      typeof evt.actorCategory === 'string' && evt.actorCategory.length
+        ? evt.actorCategory.slice(0, 3).toUpperCase()
+        : null;
+    return (
+      <Tooltip content={traderTooltip}>
+        <button
+          type="button"
+          onClick={(event) => event.stopPropagation()}
+          className={cn(
+            'inline-flex items-center gap-1 rounded-md border px-2 py-1 font-mono text-[10px] transition-colors',
+            variant === 'desktop'
+              ? 'border-border/50 text-foreground hover:border-primary/60'
+              : 'border-border/40 text-foreground hover:border-primary/60',
+          )}
+        >
+          <span className="max-w-[110px] truncate">{traderLabel}</span>
+          {categoryLabel && (
+            <span className="rounded-full bg-muted px-1 text-[9px] font-semibold uppercase text-muted-foreground">
+              {categoryLabel}
+            </span>
+          )}
+        </button>
+      </Tooltip>
+    );
+  };
+
+  const absoluteTime = formatAbsoluteLocal(evt.occurredAt);
+  const relativeTime = formatRelativeNoAgo(evt.occurredAt, data.nowMs);
+  const timeLabel = data.showExactTime ? absoluteTime : relativeTime;
+
+  const renderSecondaryAction = (variant: 'desktop' | 'mobile') => {
+    if (planLinkId && planType) {
+      return (
+        <button
+          type="button"
+          className={cn(
+            'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold transition-colors',
+            variant === 'desktop'
+              ? 'border-border/60 text-primary hover:border-primary/70'
+              : 'border-border/50 text-primary',
+          )}
+          onClick={(event) => {
+            event.stopPropagation();
+            openPlan({ planType, planId: String(planLinkId) });
+          }}
+        >
+          Plan
+        </button>
+      );
+    }
+    if (allowExternalLink && linkHref) {
+      return (
+        <a
+          className={cn(
+            'inline-flex items-center justify-center rounded-md border border-border/50 text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary',
+            variant === 'desktop' ? 'h-7 w-7' : 'h-6 w-6',
+          )}
+          href={linkHref}
+          target="_blank"
+          rel="noreferrer"
+          title={linkTitle}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <ExternalLink className={variant === 'desktop' ? 'h-3.5 w-3.5' : 'h-3 w-3'} />
+        </a>
+      );
+    }
+    return null;
+  };
+
   if (data.isMobile) {
     return (
       <div
         style={style}
         className={cn(
-          'relative grid items-center gap-1 px-1.5 text-[11px] font-mono border-b border-border/40 sm:px-2',
+          'relative grid items-center gap-0.5 px-1 text-[11px] font-mono border-b border-border/40 sm:px-2',
           mobileGrid,
-          selected ? 'ring-1 ring-primary/40' : index % 2 === 0 ? 'bg-background' : 'bg-card',
+          selected
+            ? 'ring-1 ring-primary/40'
+            : matchesWalletFilter
+              ? 'ring-1 ring-primary/25'
+              : index % 2 === 0
+                ? 'bg-background'
+                : 'bg-card',
         )}
         onClick={() => data.onSelect(index)}
       >
@@ -783,71 +924,46 @@ function Row({
           className="pointer-events-none absolute left-0 top-0 h-full"
           style={{ width: `${(proportion * 100).toFixed(2)}%`, background: overlayColor }}
         />
-        <span
-          className={cn(
-            'z-[1] inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-semibold',
-            isBuy
-              ? 'bg-emerald-500/15 text-emerald-700'
-              : isSell
-                ? 'bg-red-500/15 text-red-700'
-                : 'bg-muted text-muted-foreground',
-          )}
-        >
-          {isBuy ? 'B' : isSell ? 'S' : '·'}
-        </span>
+        <div className="z-[1] flex items-center gap-1 text-[10px]">
+          <span
+            className={cn(
+              'inline-flex h-5 w-5 items-center justify-center rounded font-semibold',
+              isBuy
+                ? 'bg-emerald-500/15 text-emerald-700'
+                : isSell
+                  ? 'bg-red-500/15 text-red-700'
+                  : 'bg-muted text-muted-foreground',
+            )}
+          >
+            {isBuy ? 'B' : isSell ? 'S' : '·'}
+          </span>
+          <span className="text-muted-foreground tabular-nums" title={absoluteTime}>
+            {timeLabel}
+          </span>
+        </div>
         {data.showIdColumn && (
-          <span className="z-[1] text-right text-[10px] text-muted-foreground truncate">
+          <span className="z-[1] text-left text-[10px] text-muted-foreground truncate">
             {String(evt.id)}
           </span>
         )}
-        <span
-          className="z-[1] text-left tabular-nums text-muted-foreground truncate"
-          title={formatAbsoluteLocal(evt.occurredAt)}
-        >
-          {data.showExactTime
-            ? formatAbsoluteLocal(evt.occurredAt)
-            : formatRelativeNoAgo(evt.occurredAt, data.nowMs)}
-        </span>
-        <span className="z-[1] flex items-center gap-1 truncate text-left text-foreground">
+        <span className="z-[1] flex items-center justify-center text-foreground">
           {venueBadges.map((badge) => (
             <Image
               key={`${badge.slug}-venue-mobile`}
               src={badge.icon}
               alt={`${badge.label} logo`}
-              width={14}
-              height={14}
-              className="h-3.5 w-3.5 flex-shrink-0"
+              width={12}
+              height={12}
+              className="h-3 w-3 flex-shrink-0"
             />
           ))}
-          <span className="truncate max-[360px]:hidden">{venueLabel}</span>
         </span>
-        <span className="z-[1] text-right font-medium">{totalDisplay}</span>
-        <span className="z-[1] text-right text-muted-foreground">{priceDisplay}</span>
-        {planLinkId && planType ? (
-          <button
-            type="button"
-            className="z-[1] justify-self-end text-primary underline decoration-dotted hover:text-primary/80"
-            onClick={(e) => {
-              e.stopPropagation();
-              openPlan({ planType, planId: String(planLinkId) });
-            }}
-          >
-            plan
-          </button>
-        ) : linkHref ? (
-          <a
-            className="z-[1] justify-self-end text-muted-foreground hover:text-primary"
-            href={linkHref}
-            target="_blank"
-            rel="noreferrer"
-            title={linkTitle}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <ExternalLink className="h-3 w-3" />
-          </a>
-        ) : (
-          <span className="z-[1]" />
-        )}
+        <span className="z-[1] text-left font-medium">{totalDisplay}</span>
+        <span className="z-[1] text-left text-muted-foreground">{priceDisplay}</span>
+        <div className="z-[1] flex flex-wrap items-center gap-1 justify-start">
+          {renderTraderButton('mobile')}
+          {renderSecondaryAction('mobile')}
+        </div>
       </div>
     );
   }
@@ -857,7 +973,13 @@ function Row({
       className={cn(
         'relative grid items-center gap-2 px-2 text-[11px] font-mono border-b border-border/40',
         desktopGrid,
-        selected ? 'ring-1 ring-primary/40' : index % 2 === 0 ? 'bg-background' : 'bg-card',
+        selected
+          ? 'ring-1 ring-primary/40'
+          : matchesWalletFilter
+            ? 'ring-1 ring-primary/25'
+            : index % 2 === 0
+              ? 'bg-background'
+              : 'bg-card',
       )}
       onClick={() => data.onSelect(index)}
     >
@@ -882,14 +1004,14 @@ function Row({
       <Tooltip content={actionTooltipContent(evt)}>
         <span
           className={cn(
-            'z-[1] rounded px-2 font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-center',
+            'z-[1] rounded px-2 font-semibold whitespace-nowrap overflow-hidden text-ellipsis text-left',
             isBuy ? 'text-emerald-600' : isSell ? 'text-red-600' : 'text-muted-foreground',
           )}
         >
           {actionText}
         </span>
       </Tooltip>
-      <span className="z-[1] flex items-center justify-center">
+      <span className="z-[1] flex items-center justify-start">
         <Tooltip content={`${venueLabel} source`}>
           <span className="inline-flex items-center gap-1">
             {venueBadges.map((badge) => (
@@ -909,48 +1031,28 @@ function Row({
       <span className="z-[1] text-left text-muted-foreground whitespace-nowrap overflow-hidden text-ellipsis">
         {venueLabel}
       </span>
-      <span className="z-[1] text-right">{formatCompact(displayBaseAmount)}</span>
-      <span className="z-[1] text-center">@</span>
-      <span className="z-[1] text-right text-muted-foreground">{priceDisplay}</span>
-      <span className="z-[1] text-right font-medium">{totalDisplay}</span>
-      <span className="z-[1] min-w-0 truncate text-muted-foreground">{pair}</span>
-      {planLinkId && planType ? (
-        <button
-          type="button"
-          className="z-[1] text-primary underline decoration-dotted hover:text-primary/80 text-right"
-          onClick={(e) => {
-            e.stopPropagation();
-            openPlan({ planType, planId: String(planLinkId) });
-          }}
-        >
-          plan
-        </button>
-      ) : linkHref ? (
-        <a
-          className="z-[1] text-muted-foreground hover:text-primary text-right"
-          href={linkHref}
-          target="_blank"
-          rel="noreferrer"
-          title={linkTitle}
-          onClick={(e) => e.stopPropagation()}
-        >
-          <ExternalLink className="w-3 h-3 inline" />
-        </a>
-      ) : (
-        <span className="z-[1]" />
-      )}
+      <span className="z-[1] text-left">{formatCompact(displayBaseAmount)}</span>
+      <span className="z-[1] text-left">@</span>
+      <span className="z-[1] text-left text-muted-foreground">{priceDisplay}</span>
+      <span className="z-[1] text-left font-medium">{totalDisplay}</span>
+      <span className="z-[1] min-w-0 truncate text-left text-muted-foreground">{pair}</span>
+      <div className="z-[1] flex flex-wrap items-center gap-2">
+        {renderTraderButton('desktop')}
+        {renderSecondaryAction('desktop')}
+      </div>
     </div>
   );
 }
 
 const DESKTOP_GRID_WITH_ID =
-  'grid-cols-[140px_90px_220px_40px_140px_120px_24px_140px_140px_200px_56px]';
-const DESKTOP_GRID_NO_ID = 'grid-cols-[140px_220px_40px_140px_120px_24px_140px_140px_200px_56px]';
+  'grid-cols-[130px_minmax(70px,0.4fr)_minmax(170px,1fr)_minmax(70px,0.4fr)_minmax(150px,0.9fr)_minmax(110px,0.5fr)_minmax(36px,0.2fr)_minmax(120px,0.6fr)_minmax(120px,0.6fr)_minmax(150px,0.9fr)_minmax(170px,1fr)]';
+const DESKTOP_GRID_NO_ID =
+  'grid-cols-[130px_minmax(170px,1fr)_minmax(70px,0.4fr)_minmax(150px,0.9fr)_minmax(110px,0.5fr)_minmax(36px,0.2fr)_minmax(120px,0.6fr)_minmax(120px,0.6fr)_minmax(150px,0.9fr)_minmax(170px,1fr)]';
 
 const MOBILE_GRID =
-  'grid-cols-[28px_minmax(64px,1fr)_minmax(94px,1.1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)_20px]';
+  'grid-cols-[56px_minmax(60px,0.9fr)_minmax(70px,1fr)_minmax(72px,1fr)_minmax(110px,1fr)]';
 const MOBILE_GRID_WITH_ID =
-  'grid-cols-[28px_minmax(50px,0.6fr)_minmax(64px,0.9fr)_minmax(94px,1.1fr)_minmax(70px,0.9fr)_minmax(70px,0.9fr)_minmax(72px,0.8fr)_20px]';
+  'grid-cols-[56px_minmax(40px,0.6fr)_minmax(60px,0.8fr)_minmax(70px,1fr)_minmax(72px,1fr)_minmax(110px,1fr)]';
 
 export function LiveFeedVirtualized({
   height = 420,
@@ -974,6 +1076,9 @@ export function LiveFeedVirtualized({
   const [sortBy, setSortBy] = useState<SortKey>('time');
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [tick, setTick] = useState(0);
+  const [walletFilter, setWalletFilter] = useState<string | null>(null);
+  const [walletFilterInput, setWalletFilterInput] = useState('');
+  const [walletFilterOpen, setWalletFilterOpen] = useState(false);
   const skewRef = useRef(0);
   const [isMobile, setIsMobile] = useState(forceMobile || false);
   const [mobileInitialLoading, setMobileInitialLoading] = useState(
@@ -981,6 +1086,8 @@ export function LiveFeedVirtualized({
   );
   const settingsRef = useRef<HTMLDivElement | null>(null);
   const settingsButtonRef = useRef<HTMLButtonElement | null>(null);
+  const walletFilterButtonRef = useRef<HTMLButtonElement | null>(null);
+  const walletFilterPanelRef = useRef<HTMLDivElement | null>(null);
   const [fallbackEvents, setFallbackEvents] = useState<LiveMonitorEvent[]>([]);
   const hasLoadedRef = useRef(false);
   useEffect(() => {
@@ -1013,6 +1120,29 @@ export function LiveFeedVirtualized({
       document.removeEventListener('keyup', handleEscape);
     };
   }, [showSettings]);
+
+  useEffect(() => {
+    if (!walletFilterOpen) return;
+    const handleClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (walletFilterPanelRef.current?.contains(target)) return;
+      if (walletFilterButtonRef.current?.contains(target)) return;
+      setWalletFilterOpen(false);
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setWalletFilterOpen(false);
+    };
+    document.addEventListener('mousedown', handleClick);
+    document.addEventListener('keyup', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleClick);
+      document.removeEventListener('keyup', handleEscape);
+    };
+  }, [walletFilterOpen]);
+
+  useEffect(() => {
+    setWalletFilterInput(walletFilter ?? '');
+  }, [walletFilter]);
 
   useEffect(() => {
     if (!showSearchInput) {
@@ -1087,6 +1217,31 @@ export function LiveFeedVirtualized({
     () => (action === 'all' ? undefined : action),
     [action],
   );
+  const walletFilterNormalized = useMemo(() => {
+    if (!walletFilter) return null;
+    const trimmed = walletFilter.trim().toLowerCase();
+    return trimmed.length ? trimmed : null;
+  }, [walletFilter]);
+  const applyWalletFilter = useCallback((value: string | null) => {
+    const normalized = value ? value.trim() : '';
+    setWalletFilter(normalized.length ? normalized : null);
+    setWalletFilterOpen(false);
+  }, []);
+  const clearWalletFilter = useCallback(() => {
+    setWalletFilter(null);
+    setWalletFilterInput('');
+    setWalletFilterOpen(false);
+  }, []);
+  const handleWalletFilterSubmit = useCallback(() => {
+    const candidate = walletFilterInput.trim();
+    if (!candidate.length) {
+      applyWalletFilter(null);
+      return;
+    }
+    if (candidate.length < 3) return;
+    applyWalletFilter(candidate);
+  }, [walletFilterInput, applyWalletFilter]);
+  const canApplyWalletFilter = walletFilterInput.trim().length >= 3;
 
   const listRef = useRef<FixedSizeListRef>(null);
   const isAtTopRef = useRef<boolean>(true);
@@ -1098,6 +1253,7 @@ export function LiveFeedVirtualized({
     side,
     venues: activeVenueSlugs.length ? activeVenueSlugs : undefined,
     minUsd: minUsd || undefined,
+    walletAddress: walletFilterNormalized || undefined,
     debug: isDebug,
   });
   useEffect(() => {
@@ -1132,9 +1288,29 @@ export function LiveFeedVirtualized({
       if ((e.venue || '').toLowerCase().includes(term)) return true;
       if ((e.baseSymbol || '').toLowerCase().includes(term)) return true;
       if ((e.quoteSymbol || '').toLowerCase().includes(term)) return true;
+      if ((e.actorAddress || '').toLowerCase().includes(term)) return true;
+      if ((e.actorLabel || '').toLowerCase().includes(term)) return true;
       return false;
     });
   }, [connected, events, fallbackEvents, loadingMore, search]);
+
+  const traderSuggestions = useMemo(() => {
+    const bucket = new Map<string, { address: string; label: string | null; lastSeen: number }>();
+    for (const entry of items) {
+      if (!entry.actorAddress) continue;
+      const normalized = entry.actorAddress.toLowerCase();
+      if (bucket.has(normalized)) continue;
+      const lastSeen = Date.parse(entry.occurredAt || '');
+      bucket.set(normalized, {
+        address: entry.actorAddress,
+        label: entry.actorLabel ?? null,
+        lastSeen: Number.isFinite(lastSeen) ? lastSeen : 0,
+      });
+    }
+    return Array.from(bucket.values())
+      .sort((a, b) => b.lastSeen - a.lastSeen)
+      .slice(0, 5);
+  }, [items]);
 
   useEffect(() => {
     const topId = items.length ? (items[0]?.id ?? null) : null;
@@ -1268,7 +1444,7 @@ export function LiveFeedVirtualized({
                 <input
                   type="text"
                   value={search}
-                  placeholder="Search id / venue / base / quote"
+                  placeholder="Search id / venue / token / wallet"
                   onChange={(e) => setSearch(e.target.value)}
                   className="h-9 w-full rounded-xl border border-border/50 bg-background/70 px-3 text-xs focus:outline-none focus:ring-2 focus:ring-primary/30"
                 />
@@ -1282,6 +1458,20 @@ export function LiveFeedVirtualized({
                     <X className="h-3 w-3" />
                   </button>
                 )}
+              </div>
+            )}
+            {walletFilter && (
+              <div className="inline-flex items-center gap-1 rounded-full border border-primary/50 bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">
+                <span>Wallet</span>
+                <code className="font-mono">{formatAddressTail(walletFilter, 5)}</code>
+                <button
+                  type="button"
+                  onClick={clearWalletFilter}
+                  className="text-primary hover:text-primary/80"
+                  aria-label="Clear wallet filter"
+                >
+                  <X className="h-3 w-3" />
+                </button>
               </div>
             )}
             <div className="relative">
@@ -1454,6 +1644,8 @@ export function LiveFeedVirtualized({
       showIdColumn,
       showSearchInput,
       showSettings,
+      walletFilter,
+      clearWalletFilter,
     ],
   );
 
@@ -1481,7 +1673,7 @@ export function LiveFeedVirtualized({
             </button>
             {showIdColumn && <span className="text-left">ID</span>}
             <button
-              className="text-center"
+              className="text-left"
               onClick={() => {
                 setSortBy('action');
                 setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -1489,20 +1681,20 @@ export function LiveFeedVirtualized({
             >
               Action
             </button>
-            <span className="text-center">Ex.</span>
+            <span className="text-left">Ex.</span>
             <span className="text-left">Venue</span>
             <button
-              className="text-right"
+              className="text-left"
               onClick={() => {
                 setSortBy('amount');
                 setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
               }}
             >
-              Base
+              NOS
             </button>
-            <span className="text-center">@</span>
+            <span className="text-left">@</span>
             <button
-              className="text-right"
+              className="text-left"
               onClick={() => {
                 setSortBy('price');
                 setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -1511,7 +1703,7 @@ export function LiveFeedVirtualized({
               Price
             </button>
             <button
-              className="text-right"
+              className="text-left"
               onClick={() => {
                 setSortBy('amount');
                 setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'));
@@ -1528,16 +1720,112 @@ export function LiveFeedVirtualized({
             >
               Pair
             </button>
-            <span className="text-right">Link</span>
+            <div className="relative flex items-center gap-1 text-left">
+              <span>Trader</span>
+              <button
+                ref={walletFilterButtonRef}
+                type="button"
+                onClick={() => setWalletFilterOpen((prev) => !prev)}
+                className={cn(
+                  'rounded border border-border/60 p-0.5 text-muted-foreground transition-colors hover:text-foreground',
+                  walletFilter
+                    ? 'border-primary/60 text-primary hover:text-primary/80'
+                    : 'border-border/60',
+                )}
+                aria-label="Filter by wallet"
+                aria-pressed={walletFilterOpen}
+              >
+                <Filter className="h-3 w-3" />
+              </button>
+              {walletFilterOpen && (
+                <div
+                  ref={walletFilterPanelRef}
+                  className="absolute left-0 top-full z-30 mt-2 w-64 rounded-lg border border-border/60 bg-background/95 p-3 shadow-2xl backdrop-blur-sm"
+                >
+                  <div className="space-y-2 text-[11px] text-foreground">
+                    <div className="space-y-1">
+                      <label className="flex flex-col gap-1 font-semibold uppercase tracking-wide text-muted-foreground">
+                        Wallet fragment
+                        <input
+                          type="text"
+                          value={walletFilterInput}
+                          onChange={(event) => setWalletFilterInput(event.target.value)}
+                          placeholder="Last 5 digits"
+                          className="h-8 rounded-md border border-border/50 bg-background px-2 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-primary/30"
+                        />
+                      </label>
+                      <p className="text-[10px] text-muted-foreground">
+                        Minimum 3 characters. Paste the tail you see in the feed.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleWalletFilterSubmit}
+                        disabled={!canApplyWalletFilter}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                          canApplyWalletFilter
+                            ? 'bg-primary/80 text-white hover:bg-primary'
+                            : 'cursor-not-allowed bg-muted text-muted-foreground',
+                        )}
+                      >
+                        Apply
+                      </button>
+                      <button
+                        type="button"
+                        onClick={clearWalletFilter}
+                        disabled={!walletFilter}
+                        className={cn(
+                          'rounded-md px-2.5 py-1 text-[11px] font-semibold transition-colors',
+                          walletFilter
+                            ? 'border border-border/60 hover:border-primary/60'
+                            : 'cursor-not-allowed border border-border/30 text-muted-foreground',
+                        )}
+                      >
+                        Reset
+                      </button>
+                    </div>
+                    <div className="space-y-1">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                        Recent traders
+                      </p>
+                      {traderSuggestions.length ? (
+                        <div className="flex flex-col gap-1">
+                          {traderSuggestions.map((suggestion) => (
+                            <button
+                              key={suggestion.address}
+                              type="button"
+                              onClick={() => applyWalletFilter(suggestion.address)}
+                              className="flex w-full items-center justify-between rounded-md border border-border/40 px-2 py-1 text-left transition-colors hover:border-primary/50"
+                            >
+                              <span className="font-mono text-[11px]">
+                                {formatAddressTail(suggestion.address, 5)}
+                              </span>
+                              {suggestion.label && (
+                                <span className="truncate text-[10px] text-muted-foreground">
+                                  {suggestion.label}
+                                </span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-[11px] text-muted-foreground">No wallets captured yet</p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-          <div className={cn('grid items-center gap-1 md:hidden', mobileGridClass)}>
-            <span className="text-center">Side</span>
-            {showIdColumn && <span className="text-right">ID</span>}
-            <span className="text-left">Time</span>
-            <span className="text-left">Venue</span>
-            <span className="text-right">USD</span>
-            <span className="text-right">Price</span>
-            <span className="text-right">Link</span>
+          <div className={cn('grid items-center gap-0.5 md:hidden', mobileGridClass)}>
+            <span className="text-left">Side/Time</span>
+            {showIdColumn && <span className="text-left">ID</span>}
+            <span className="text-center">Ex.</span>
+            <span className="text-left">USD</span>
+            <span className="text-left">Price</span>
+            <span className="text-left">Trader</span>
           </div>
         </div>
         <div className="relative flex-1 min-h-0">
@@ -1558,26 +1846,25 @@ export function LiveFeedVirtualized({
                         i % 2 === 0 ? 'bg-background' : 'bg-card',
                       )}
                     >
-                      <div
-                        className={cn(
-                          'grid items-center gap-1 px-1.5 h-full md:hidden sm:px-2',
-                          mobileGridClass,
-                        )}
+                    <div
+                      className={cn(
+                        'grid items-center gap-0.5 px-1 h-full md:hidden sm:px-2',
+                        mobileGridClass,
+                      )}
                       >
-                        <div className="flex items-center justify-center">
+                        <div className="flex items-center gap-1">
                           <div className="h-4 w-4 rounded bg-muted animate-pulse" />
+                          <div className="h-3 w-12 rounded bg-muted animate-pulse" />
                         </div>
                         {showIdColumn && (
-                          <div className="justify-self-end h-3 w-10 rounded bg-muted animate-pulse" />
+                          <div className="justify-self-start h-3 w-8 rounded bg-muted animate-pulse" />
                         )}
-                        <div className="h-3 w-16 rounded bg-muted animate-pulse" />
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center justify-center">
                           <div className="h-3 w-3 rounded bg-muted animate-pulse" />
-                          <div className="h-3 w-20 rounded bg-muted animate-pulse" />
                         </div>
-                        <div className="justify-self-end h-3 w-12 rounded bg-muted animate-pulse" />
-                        <div className="justify-self-end h-3 w-12 rounded bg-muted animate-pulse" />
-                        <div className="justify-self-end h-3 w-3 rounded bg-muted animate-pulse" />
+                        <div className="justify-self-start h-3 w-12 rounded bg-muted animate-pulse" />
+                        <div className="justify-self-start h-3 w-12 rounded bg-muted animate-pulse" />
+                        <div className="h-3 w-20 rounded bg-muted animate-pulse" />
                       </div>
                       <div
                         className={cn(
@@ -1590,18 +1877,16 @@ export function LiveFeedVirtualized({
                           <div className="h-3 w-16 rounded bg-muted animate-pulse" />
                         )}
                         <div className="h-3 w-20 rounded bg-muted animate-pulse" />
-                        <div className="flex items-center justify-center gap-1">
+                        <div className="flex items-center justify-start gap-1">
                           <div className="h-3 w-3 rounded bg-muted animate-pulse" />
                         </div>
-                        <div className="h-3 w-20 rounded bg-muted animate-pulse" />
-                        <div className="justify-self-end h-3 w-12 rounded bg-muted animate-pulse" />
-                        <div className="flex items-center justify-center">
-                          <div className="h-3 w-3 rounded bg-muted animate-pulse" />
-                        </div>
-                        <div className="justify-self-end h-3 w-16 rounded bg-muted animate-pulse" />
-                        <div className="justify-self-end h-3 w-16 rounded bg-muted animate-pulse" />
                         <div className="h-3 w-24 rounded bg-muted animate-pulse" />
-                        <div className="justify-self-end h-3 w-3 rounded bg-muted animate-pulse" />
+                        <div className="h-3 w-16 rounded bg-muted animate-pulse" />
+                        <div className="h-3 w-6 rounded bg-muted animate-pulse" />
+                        <div className="h-3 w-16 rounded bg-muted animate-pulse" />
+                        <div className="h-3 w-16 rounded bg-muted animate-pulse" />
+                        <div className="h-3 w-24 rounded bg-muted animate-pulse" />
+                        <div className="h-3 w-28 rounded bg-muted animate-pulse" />
                       </div>
                     </div>
                   ),
@@ -1616,7 +1901,17 @@ export function LiveFeedVirtualized({
               className="bg-background"
               itemSize={ROW_HEIGHT}
               itemCount={items.length}
-              itemData={{ items, onSelect, selected, showExactTime, nowMs, isMobile, showIdColumn }}
+              itemData={{
+                items,
+                onSelect,
+                selected,
+                showExactTime,
+                nowMs,
+                isMobile,
+                showIdColumn,
+                activeWalletFilter: walletFilterNormalized,
+                onAddressFilter: (address: string) => applyWalletFilter(address),
+              }}
               onScroll={handleListScroll as any}
               itemKey={(index, data) => {
                 const evt = data.items[index];
@@ -1630,5 +1925,176 @@ export function LiveFeedVirtualized({
         </div>
       </div>
     </MonitorWidgetFrame>
+  );
+}
+
+type TraderTooltipContentProps = {
+  event: LiveMonitorEvent;
+  stats?: WalletStatsWindow | null;
+  onFilter?: (address: string) => void;
+};
+
+function TraderTooltipContent({ event, stats, onFilter }: TraderTooltipContentProps) {
+  const [copied, setCopied] = useState(false);
+  const address = event.actorAddress ?? '';
+  const buyNos = stats?.buyBaseAmount ?? 0;
+  const sellNos = stats?.sellBaseAmount ?? 0;
+  const buyUsd = stats?.buyUsdValue ?? 0;
+  const sellUsd = stats?.sellUsdValue ?? 0;
+  const totalTrades = stats?.totalTrades ?? 0;
+  const netNos = stats?.netBaseAmount ?? buyNos - sellNos;
+  const netUsd = stats?.netUsdValue ?? buyUsd - sellUsd;
+  const nosTotal = buyNos + sellNos;
+  const usdTotal = buyUsd + sellUsd;
+  const nosBuyPct = nosTotal ? Math.round((buyNos / nosTotal) * 100) : 0;
+  const usdBuyPct = usdTotal ? Math.round((buyUsd / usdTotal) * 100) : 0;
+  const lastSeen = stats?.lastSeenAt ? formatAbsoluteLocal(stats.lastSeenAt) : 'Not seen';
+  const venues = stats?.venues ?? [];
+
+  const handleCopy = useCallback(() => {
+    if (!address || typeof navigator === 'undefined' || !navigator.clipboard) return;
+    navigator.clipboard
+      .writeText(address)
+      .then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      })
+      .catch(() => {});
+  }, [address]);
+
+  const handleFilter = useCallback(() => {
+    if (!address || !onFilter) return;
+    onFilter(address);
+  }, [address, onFilter]);
+
+  const primaryLabel = event.actorLabel ?? formatAddressBounds(address, 5, 5);
+
+  return (
+    <div className="space-y-2 min-w-[220px]">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-foreground">{primaryLabel}</p>
+          <p className="font-mono text-[11px] text-muted-foreground">
+            {formatAddressBounds(address, 5, 5)}
+          </p>
+          {event.actorCategory && (
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              {formatWalletCategory(event.actorCategory)}
+            </p>
+          )}
+          {!event.actorCategory && (
+            <p className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              Unknown (not yet classified)
+            </p>
+          )}
+        </div>
+        <div className="text-right text-[10px] text-muted-foreground">
+          <p>Last seen</p>
+          <p className="font-semibold text-foreground">{lastSeen}</p>
+        </div>
+      </div>
+      {stats ? (
+        <div className="space-y-2">
+          <div>
+            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+              <span>Buy volume</span>
+              <span>{nosBuyPct}% NOS</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full bg-emerald-500/70"
+                style={{ width: `${nosBuyPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-emerald-500 font-semibold">{formatCompact(buyNos)} NOS</span>
+              <span className="text-red-500 font-semibold">{formatCompact(sellNos)} NOS</span>
+            </div>
+          </div>
+          <div>
+            <div className="flex items-center justify-between text-[10px] text-muted-foreground">
+              <span>USD share</span>
+              <span>{usdBuyPct}% USD</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full bg-blue-500/70"
+                style={{ width: `${usdBuyPct}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px]">
+              <span className="text-blue-500 font-semibold">{formatWithSymbol(buyUsd, '$')}</span>
+              <span className="text-orange-500 font-semibold">{formatWithSymbol(sellUsd, '$')}</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div>
+              <p className="text-muted-foreground">Net NOS</p>
+              <p className={cn(netNos >= 0 ? 'text-emerald-500' : 'text-red-500', 'font-semibold')}>
+                {netNos >= 0 ? '+' : '-'}
+                {formatCompact(Math.abs(netNos))} NOS
+              </p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Net USD</p>
+              <p className={cn(netUsd >= 0 ? 'text-emerald-500' : 'text-red-500', 'font-semibold')}>
+                {netUsd >= 0 ? '+' : '-'}
+                {formatWithSymbol(Math.abs(netUsd), '$')}
+              </p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Trades</p>
+              <p className="font-semibold">{totalTrades}</p>
+            </div>
+            <div>
+              <p className="text-muted-foreground">Venues</p>
+              <p className="font-semibold">
+                {venues.length
+                  ? venues
+                      .slice(0, 3)
+                      .map((entry) => prettyVenueLabel(entry.slug))
+                      .join(', ')
+                  : '—'}
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          No on-chain activity in the past 30 days for this wallet.
+        </p>
+      )}
+      {address && (
+        <div className="flex flex-wrap items-center gap-2 text-[11px]">
+          <button
+            type="button"
+            onClick={handleCopy}
+            className="inline-flex items-center gap-1 rounded-md border border-border/60 px-2 py-1 font-semibold transition-colors hover:border-primary/60"
+          >
+            <Copy className="h-3 w-3" />
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+          <a
+            href={`https://solscan.io/address/${address}`}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-1 rounded-md border border-border/60 px-2 py-1 font-semibold text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
+          >
+            <ExternalLink className="h-3 w-3" />
+            Solscan
+          </a>
+          {onFilter && (
+            <button
+              type="button"
+              onClick={handleFilter}
+              className="inline-flex items-center gap-1 rounded-md border border-primary/40 bg-primary/10 px-2 py-1 font-semibold text-primary transition-colors hover:border-primary/70"
+            >
+              <Filter className="h-3 w-3" />
+              Filter feed
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

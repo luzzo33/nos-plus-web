@@ -125,6 +125,37 @@ export interface VolumeChartResponse {
   };
 }
 
+export interface TokenomicsSnapshot {
+  recordedAt: string;
+  yesVotes: number;
+  noVotes: number;
+  totalVotes: number;
+  slot?: number | null;
+  tokenMint: string;
+  yesOwner: string;
+  noOwner: string;
+}
+
+export interface TokenomicsTrackerConfig {
+  yesOwner: string;
+  noOwner: string;
+  tokenMint: string;
+  rpcUrl: string;
+  commitment: string;
+  cron: string;
+  historyLimit: number;
+}
+
+export interface TokenomicsHistoryResponse {
+  success: boolean;
+  proposal: string;
+  description?: string;
+  config: TokenomicsTrackerConfig;
+  current: TokenomicsSnapshot | null;
+  history: TokenomicsSnapshot[];
+  updatedAt: string | null;
+}
+
 export interface SentimentChartResponse {
   success: boolean;
   chart: {
